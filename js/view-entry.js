@@ -9,13 +9,16 @@
     let s = null, editId = null, loadedFor = undefined, errors = {};
     let pickMap = null, pickMarker = null, pickHighlight = null, ro = null;
 
-    const blank = () => ({ type: 'land', district: user.district || '', tehsil: '', directorate: '', lat: '', lng: '', fields: {}, certifiedName: '', certifiedDesignation: '', certified: false });
+    const blank = () => ({ type: 'land', district: user.district || '', tehsil: '', directorate: '', lat: '', lng: '', fields: {}, documents: [], certifiedName: '', certifiedDesignation: '', certified: false });
+    const added = new Set(); // documents attached in this form that are not part of any saved entry yet
+    const dropAdded = () => { added.forEach(id => BLR.docs.remove(id)); added.clear(); };
 
     function load(id) {
+      dropAdded();
       const r = id && store.record(id);
       if (r && r.createdBy === user.id && r.status !== 'approved') {
         editId = r.id;
-        s = { type: r.type, district: r.district, tehsil: r.tehsil, directorate: r.directorate, lat: r.lat == null ? '' : r.lat, lng: r.lng == null ? '' : r.lng, fields: Object.assign({}, r.fields), certifiedName: r.certifiedName, certifiedDesignation: r.certifiedDesignation, certified: false };
+        s = { type: r.type, district: r.district, tehsil: r.tehsil, directorate: r.directorate, lat: r.lat == null ? '' : r.lat, lng: r.lng == null ? '' : r.lng, fields: Object.assign({}, r.fields), documents: (r.documents || []).slice(), certifiedName: r.certifiedName, certifiedDesignation: r.certifiedDesignation, certified: false };
       } else { editId = null; s = blank(); }
       errors = {};
       build();
@@ -52,7 +55,7 @@
       if (pickMap) { pickMap.remove(); pickMap = null; pickMarker = null; pickHighlight = null; }
       const rejected = editId ? store.record(editId) : null;
 
-      const typeBtn = key => h('button', { type: 'button', class: 'type-card' + (s.type === key ? ' on' : ''), disabled: !!editId && s.type !== key, onclick: () => { if (s.type !== key) { s.type = key; s.fields = {}; errors = {}; drawDetails(); drawCert(); typeRow.querySelectorAll('.type-card').forEach(b => b.classList.toggle('on', b.dataset.type === key)); } }, 'data-type': key },
+      const typeBtn = key => h('button', { type: 'button', class: 'type-card' + (s.type === key ? ' on' : ''), disabled: !!editId && s.type !== key, onclick: () => { if (s.type !== key) { s.type = key; s.fields = {}; s.documents = []; dropAdded(); errors = {}; drawDetails(); drawDocs(); drawCert(); typeRow.querySelectorAll('.type-card').forEach(b => b.classList.toggle('on', b.dataset.type === key)); } }, 'data-type': key },
         h('strong', null, BLR.TYPES[key].proforma), h('span', null, key === 'land' ? 'Government land' : 'Government residencies'));
       const typeRow = h('div', { class: 'type-row' }, typeBtn('land'), typeBtn('residence'));
 
@@ -86,6 +89,38 @@
       // -- details + certificate --
       const detailsSection = h('section', { class: 'card form-section' });
       const certSection = h('section', { class: 'card form-section' });
+      const docsSection = h('section', { class: 'card form-section' });
+
+      async function addFiles(files) {
+        errors.documents = '';
+        for (const file of Array.from(files || [])) {
+          const problem = BLR.docs.check(file, s.documents.length);
+          if (problem) { errors.documents = problem; continue; }
+          try { const meta = await BLR.docs.put(file); s.documents.push(meta); added.add(meta.id); }
+          catch (e) { errors.documents = e.message; }
+        }
+        drawDocs();
+      }
+      function drawDocs() {
+        const on = !!BLR.TYPES[s.type].documents;
+        docsSection.hidden = !on;
+        if (!on) return set(docsSection);
+        const input = h('input', { type: 'file', id: 'f-documents', class: 'file-input', multiple: true, accept: BLR.docs.ACCEPT, onchange: e => addFiles(e.target.files) });
+        const drop = h('label', { class: 'drop', for: 'f-documents',
+          ondragover: e => { e.preventDefault(); drop.classList.add('over'); }, ondragleave: () => drop.classList.remove('over'),
+          ondrop: e => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); } },
+          icon('upload', 20), h('span', null, h('strong', null, 'Choose files'), ' or drop them here'));
+        set(docsSection,
+          h('h2', null, h('span', { class: 'step' }, '3'), 'Documents'),
+          h('p', { class: 'sub section-sub' }, 'Attach the allotment order, notification or other supporting papers. PDF, image, Word or Excel; up to ' + BLR.docs.MAX_FILES + ' files of 10 MB each.'),
+          h('div', { class: 'field' + (errors.documents ? ' invalid' : ''), 'data-key': 'documents' },
+            input, drop,
+            s.documents.length ? h('ul', { class: 'doc-list' }, s.documents.map(d => h('li', null, icon('file', 18),
+              h('span', { class: 'grow' }, h('span', { class: 'doc-name' }, d.name), h('small', null, BLR.docs.size(d.size))),
+              h('button', { class: 'btn btn-small', type: 'button', onclick: () => BLR.docs.view(d) }, 'Open'),
+              h('button', { class: 'btn btn-small', type: 'button', 'aria-label': 'Remove ' + d.name, onclick: () => { s.documents = s.documents.filter(x => x.id !== d.id); if (added.delete(d.id)) BLR.docs.remove(d.id); drawDocs(); } }, 'Remove')))) : null,
+            h('p', { class: 'field-error' }, errors.documents || '')));
+      }
 
       function drawDetails() {
         const defs = BLR.FIELDS[s.type].filter(f => BLR.fieldVisible(f, s.fields));
@@ -100,7 +135,7 @@
       function drawCert() {
         const box = h('input', { type: 'checkbox', id: 'f-certified', checked: s.certified, onchange: e => (s.certified = e.target.checked) });
         set(certSection, 
-          h('h2', null, h('span', { class: 'step' }, '3'), 'Certificate'),
+          h('h2', null, h('span', { class: 'step' }, BLR.TYPES[s.type].documents ? '4' : '3'), 'Certificate'),
           h('p', { class: 'cert' }, BLR.CERTIFICATE[s.type]),
           h('div', { class: 'form-grid' },
             control({ key: 'certifiedName', label: 'Name of certifying officer', type: 'text', required: true }, s.certifiedName, v => (s.certifiedName = v)),
@@ -113,7 +148,7 @@
       const summaryBox = h('div', { class: 'form-error', hidden: true, role: 'alert' });
       const offline = store.deviceOffline();
       const form = h('form', { class: 'entry-form', novalidate: true, onsubmit: submit },
-        typeRow, locationSection, detailsSection, certSection,
+        typeRow, locationSection, detailsSection, docsSection, certSection,
         h('div', { class: 'form-actions' },
           summaryBox,
           h('p', { class: 'sub', id: 'submit-note' }, offline ? 'This device is offline. The entry will be saved here and uploaded when the connection returns.' : 'The entry goes to the Super Admin for approval before it appears on the map.'),
@@ -128,7 +163,7 @@
         rejected && rejected.status === 'rejected' ? h('div', { class: 'callout callout-bad' }, h('strong', null, 'Returned by ' + rejected.reviewedByName + ': '), rejected.reviewRemarks) : null,
         form));
 
-      fillTehsils(); drawDetails(); drawCert();
+      fillTehsils(); drawDetails(); drawDocs(); drawCert();
 
       // -- location picker map --
       pickMap = L.map(pickEl, { zoomSnap: 0.25, minZoom: 5, maxZoom: 18, attributionControl: true });
@@ -189,6 +224,7 @@
         e.preventDefault();
         try {
           const res = store.submit(s, editId);
+          added.clear(); // the attached files now belong to the entry
           toast(res.queued ? 'Saved on this device. It will upload when the connection returns.' : res.record.ref + ' submitted for approval.', res.queued ? 'warn' : 'ok');
           loadedFor = undefined;
           location.hash = '#/mine';
@@ -215,7 +251,7 @@
         if (note) note.textContent = offline ? 'This device is offline. The entry will be saved here and uploaded when the connection returns.' : 'The entry goes to the Super Admin for approval before it appears on the map.';
         if (btn) btn.textContent = offline ? 'Save on this device' : editId ? 'Resubmit for approval' : 'Submit for approval';
       },
-      destroy() { if (ro) ro.disconnect(); if (pickMap) pickMap.remove(); pickMap = null; pickMarker = null; pickHighlight = null; },
+      destroy() { dropAdded(); if (ro) ro.disconnect(); if (pickMap) pickMap.remove(); pickMap = null; pickMarker = null; pickHighlight = null; },
     };
   };
 

@@ -50,8 +50,14 @@
     const base = today - 46 * DAY; // sample activity covers the last six weeks
     const year = new Date(today).getFullYear();
 
+    const day = t => new Date(t).toISOString().slice(0, 10);
     function add(type, feature, tehsil, fields) {
       const d = feature.properties;
+      if (type === 'residence') {
+        const n = records.length, allotted = fields.allotmentStatus === 'Allotted';
+        fields.allotmentDate = allotted ? day(today - (400 + (n * 97) % 3200) * DAY) : '';
+        fields.retirementDate = allotted ? day(today + (150 + (n * 211) % 4200) * DAY) : '';
+      }
       const p = pointIn(feature);
       const maker = d.name === 'Quetta' && rand() < 0.6 ? quettaOp : operator;
       const status = weighted([['approved', 20], ['pending', 1.5], ['rejected', 0.8]]);
@@ -59,6 +65,7 @@
       const createdAt = new Date(base + dayOffset * DAY + Math.floor(rand() * 8) * 3600000).toISOString();
       const cert = pick(certifiers);
       const rec = {
+        documents: [],
         id: 'r' + (records.length + 1), clientId: 'seed-' + (records.length + 1),
         ref: BLR.TYPES[type].prefix + '-' + year + '-' + String(++counters[type]).padStart(4, '0'),
         type, district: d.name, division: d.division, tehsil, directorate: pick(BLR.DIRECTORATES),
@@ -139,6 +146,6 @@
     events.sort((a, b) => a.at.localeCompare(b.at));
     const audit = events.map((e, i) => ({ id: 'a' + (i + 1), at: e.at, userId: e.user.id, userName: e.user.name, role: e.user.role, action: e.action, ref: e.ref || '', recordId: e.recordId || null, target: e.target || '', details: e.details || '' }));
 
-    return { version: 2, users, records, counters, audit };
+    return { version: 3, users, records, counters, audit };
   };
 })();

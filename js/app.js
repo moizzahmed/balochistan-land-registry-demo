@@ -70,7 +70,8 @@
           h('div', { class: 'divider' }, h('span', null, 'Demo accounts')),
           h('div', { class: 'demo-list' }, BLR.DEMO_ACCOUNTS.map(a => h('button', { type: 'button', class: 'demo-acct', onclick: () => signIn(a.username, a.password) },
             h('strong', null, a.name), h('span', null, a.note)))),
-          h('button', { type: 'button', class: 'link-btn', onclick: () => { if (confirm('Reset the demo? All entries, approvals and accounts created in this browser will be replaced by the original sample data.')) { store.resetDemo(); toast('Demo data has been reset.'); } } }, 'Reset demo data')))));
+          h('button', { type: 'button', class: 'link-btn', onclick: () => { if (confirm('Reset the demo? All entries, approvals and accounts created in this browser will be replaced by the original sample data.')) { store.resetDemo(); toast('Demo data has been reset.'); } } }, 'Reset demo data'),
+          BLR.ui.poweredBy()))));
   }
 
   // ------------------------------------------------------------------ shell
@@ -86,7 +87,8 @@
           device,
           h('div', { class: 'who' }, h('span', { class: 'avatar' }, user.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()), h('span', null, h('strong', null, user.name), h('small', null, ROLE_LABEL[user.role] + (user.district ? ' · ' + user.district : '')))),
           h('button', { class: 'side-btn', type: 'button', onclick: () => { store.logout(); location.hash = ''; render(); } }, icon('out', 16), 'Sign out'),
-          h('p', { class: 'fine' }, 'Phase 1 demo · sample data'))),
+          h('p', { class: 'fine' }, 'Phase 1 demo · sample data'),
+          BLR.ui.poweredBy())),
       main));
     shell = { nav, device, main };
     shellUser = user.id;

@@ -46,8 +46,8 @@
       const keys = [...new Set(Object.keys(BLR.FIELDS).flatMap(t => BLR.FIELDS[t].map(f => f.key)))];
       const label = k => { for (const t in BLR.FIELDS) { const f = BLR.FIELDS[t].find(x => x.key === k); if (f) return f.label; } return k; };
       downloadCsv('land-residencies-register.csv', [
-        ['Reference', 'Proforma', 'Status', 'Division', 'District', 'Tehsil', 'Directorate / College', 'Latitude', 'Longitude', ...keys.map(label), 'Certified by', 'Designation', 'Submitted by', 'Submitted on', 'Reviewed by', 'Reviewed on', 'Review remarks'],
-        ...list.map(r => [r.ref, BLR.TYPES[r.type].proforma, STATUS_LABEL[r.status], r.division, r.district, r.tehsil, r.directorate, r.lat, r.lng, ...keys.map(k => r.fields[k]), r.certifiedName, r.certifiedDesignation, r.createdByName, r.createdAt, r.reviewedByName, r.reviewedAt, r.reviewRemarks]),
+        ['Reference', 'Proforma', 'Status', 'Division', 'District', 'Tehsil', 'Directorate / College', 'Latitude', 'Longitude', ...keys.map(label), 'Documents', 'Certified by', 'Designation', 'Submitted by', 'Submitted on', 'Reviewed by', 'Reviewed on', 'Review remarks'],
+        ...list.map(r => [r.ref, BLR.TYPES[r.type].proforma, STATUS_LABEL[r.status], r.division, r.district, r.tehsil, r.directorate, r.lat, r.lng, ...keys.map(k => r.fields[k]), (r.documents || []).map(d => d.name).join('; '), r.certifiedName, r.certifiedDesignation, r.createdByName, r.createdAt, r.reviewedByName, r.reviewedAt, r.reviewRemarks]),
       ]);
       store.logExport('Records register (CSV)', list.length);
       toast('Exported ' + list.length + ' records to CSV.');

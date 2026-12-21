@@ -429,3 +429,34 @@ input:disabled, select:disabled { background: var(--line-2); color: var(--ink-2)
 .kpis-wide .kpi-note { white-space: normal; overflow: visible; }
 .kpis-wide .kpi-label { white-space: normal; }
 .viz-card .cell-main { white-space: nowrap; }
+
+/* ---------- documents ---------- */
+.section-sub { margin: -6px 0 12px; }
+.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.drop { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 18px; border: 1.5px dashed #b9c4bb; border-radius: 10px; background: #fafbf8; color: var(--ink-2); cursor: pointer; font-size: 14px; }
+.drop:hover, .drop.over { border-color: var(--brand); background: #f1f7f2; }
+.file-input:focus-visible + .drop { outline: 2px solid var(--brand-2); outline-offset: 2px; }
+.drop strong { color: var(--brand-2); text-decoration: underline; }
+.doc-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.doc-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink-2); }
+.doc-list .grow { min-width: 0; display: flex; flex-direction: column; }
+.doc-name { color: var(--ink); font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-list small { color: var(--muted); font-size: 12px; }
+.doc-none { font-size: 13.5px; margin-bottom: 6px; }
+.drawer .doc-list { margin: 0 0 14px; }
+
+/* ---------- powered by ---------- */
+.powered { display: inline-flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--muted); text-decoration: none; }
+.powered strong { color: var(--ink); font-weight: 700; }
+.powered:hover strong { text-decoration: underline; }
+.powered-mark { display: inline-flex; padding: 4px 6px; border-radius: 7px; background: #fff; border: 1px solid var(--line); }
+.powered-mark img { display: block; }
+.login-card .powered { align-self: center; margin-top: 10px; }
+.side .powered { padding: 2px 6px 0; color: #a9c2b2; }
+.side .powered strong { color: #fff; }
+.side .powered-mark { border-color: transparent; }
+@media (max-width: 980px) { .side .powered { display: none; } }
+.login-card .powered { font-size: 13.5px; gap: 11px; }
+.login-card .powered-mark img { width: 46px; height: 34px; }
+.drop svg { flex: none; }
+@media print { .powered { display: none; } }

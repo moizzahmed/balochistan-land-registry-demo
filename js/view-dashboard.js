@@ -188,7 +188,7 @@
                 h('td', null, o.u.district || 'All districts'),
                 h('td', { class: 'num' }, o.total), h('td', { class: 'num' }, o.ok), h('td', { class: 'num' }, o.wait), h('td', { class: 'num' }, o.bad), h('td', { class: 'num' }, o.rate),
                 h('td', null, fmt.dateTime(o.u.lastLoginAt))))))))),
-        h('p', { class: 'fine print-only' }, 'Printed ' + fmt.dateTime(new Date().toISOString()) + ' · Phase 1 demonstration, sample data.'));
+        h('p', { class: 'fine print-only' }, 'Printed ' + fmt.dateTime(new Date().toISOString()) + ' · Phase 1 demonstration, sample data · Powered by Apexora Technologies'));
     }
     return { update: draw, destroy: hideTip };
   };

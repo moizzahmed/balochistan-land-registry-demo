@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const BLR = window.BLR;
-  const KEY = 'blr.db.v2', OUTBOX = 'blr.outbox.v1', SESSION = 'blr.session.v1', DEVICE = 'blr.deviceOffline.v1';
+  const KEY = 'blr.db.v3', OUTBOX = 'blr.outbox.v1', SESSION = 'blr.session.v1', DEVICE = 'blr.deviceOffline.v1';
   let db = null;
   const listeners = new Set();
   const emit = () => listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
@@ -14,6 +14,7 @@
   function load() {
     try { const raw = localStorage.getItem(KEY); if (raw) { db = JSON.parse(raw); return; } } catch (e) { /* fall through to a fresh seed */ }
     db = BLR.buildSeed();
+    localStorage.removeItem('blr.db.v1'); localStorage.removeItem('blr.db.v2'); // older demo data
     persist(true);
   }
   function persist(silent) { localStorage.setItem(KEY, JSON.stringify(db)); if (!silent) emit(); }
@@ -75,14 +76,15 @@
       history: [{ at, byName: user.name, action: 'submitted', remarks: meta.offline ? 'Captured offline on ' + new Date(meta.savedAt).toLocaleString() + ', synced later' : '' }],
     });
     db.records.push(rec);
-    audit(user, 'submitted', { ref: rec.ref, recordId: rec.id, target: rec.district, details: meta.offline ? 'Captured offline, synced later' : '' });
+    const nDocs = (rec.documents || []).length;
+    audit(user, 'submitted', { ref: rec.ref, recordId: rec.id, target: rec.district, details: [meta.offline ? 'Captured offline, synced later' : '', nDocs ? nDocs + (nDocs === 1 ? ' document attached' : ' documents attached') : ''].filter(Boolean).join(' · ') });
     return rec;
   }
 
   const store = (BLR.store = {
     init() { load(); },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    resetDemo() { localStorage.removeItem(KEY); localStorage.removeItem(OUTBOX); localStorage.removeItem(DEVICE); sessionStorage.removeItem(SESSION); load(); emit(); },
+    resetDemo() { BLR.docs.clear(); localStorage.removeItem(KEY); localStorage.removeItem(OUTBOX); localStorage.removeItem(DEVICE); sessionStorage.removeItem(SESSION); load(); emit(); },
 
     // ---- sign-in ---------------------------------------------------------
     login(username, password) {
@@ -132,7 +134,12 @@
 
     /** Entries waiting on this device for the signed-in operator. */
     outbox() { const u = currentUserRow(); return u ? readOutbox()[u.id] || [] : []; },
-    discardQueued(clientId) { const u = requireRole('operator'); const box = readOutbox(); box[u.id] = (box[u.id] || []).filter(x => x.clientId !== clientId); writeOutbox(box); },
+    discardQueued(clientId) {
+      const u = requireRole('operator'); const box = readOutbox();
+      const gone = (box[u.id] || []).find(x => x.clientId === clientId);
+      if (gone && !gone.editId) (gone.value.documents || []).forEach(d => BLR.docs.remove(d.id)); // files of an entry that was never uploaded
+      box[u.id] = (box[u.id] || []).filter(x => x.clientId !== clientId); writeOutbox(box);
+    },
 
     /** Push queued entries to the central register. Returns how many were uploaded. */
     sync() {

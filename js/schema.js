@@ -21,7 +21,7 @@
 
   BLR.TYPES = {
     land: { label: 'Land', proforma: 'Proforma I', title: 'Proforma I – Land Details', prefix: 'LND' },
-    residence: { label: 'Residence', proforma: 'Proforma II', title: 'Proforma II – Government Residencies', prefix: 'RES' },
+    residence: { label: 'Residence', proforma: 'Proforma II', title: 'Proforma II – Government Residencies', prefix: 'RES', documents: true },
   };
 
   BLR.FIELDS = {
@@ -46,6 +46,8 @@
       { key: 'occupancyStatus', label: 'Occupancy Status', type: 'select', required: true, options: ['Owned', 'Rented', 'Leased'] },
       { key: 'occupantName', label: 'Name of Occupant', type: 'text', showIf: ['allotmentStatus', 'Allotted'] },
       { key: 'occupantDesignation', label: 'Designation of Occupant', type: 'text', showIf: ['allotmentStatus', 'Allotted'] },
+      { key: 'allotmentDate', label: 'Date of Allotment', type: 'date', showIf: ['allotmentStatus', 'Allotted'] },
+      { key: 'retirementDate', label: 'Date of Retirement', type: 'date', showIf: ['allotmentStatus', 'Allotted'], hint: 'Retirement date of the occupant.' },
       { key: 'condition', label: 'Condition', type: 'select', required: true, options: ['Good', 'Fair', 'Poor'] },
       { key: 'lastRepairDate', label: 'Last Repair Date', type: 'date' },
       { key: 'maintenance', label: 'Maintenance Record', type: 'textarea', wide: true },
@@ -113,6 +115,15 @@
         if (!v && f.required) errors[f.key] = f.label + ' is required.';
       }
       out.fields[f.key] = v;
+    }
+
+    if (out.fields.allotmentDate && out.fields.retirementDate && out.fields.retirementDate < out.fields.allotmentDate) errors.retirementDate = 'Date of Retirement cannot be before the Date of Allotment.';
+
+    // Uploaded documents: the record keeps a short description; the file itself is stored by BLR.docs.
+    out.documents = [];
+    if (BLR.TYPES[out.type].documents && Array.isArray(input.documents)) {
+      if (input.documents.length > 5) errors.documents = 'At most 5 documents can be attached to one entry.';
+      out.documents = input.documents.slice(0, 5).map(d => ({ id: clean(d && d.id, 40), name: clean(d && d.name, 160), type: clean(d && d.type, 100), size: Number(d && d.size) || 0 })).filter(d => d.id && d.name);
     }
 
     out.certifiedName = clean(input.certifiedName, 100);

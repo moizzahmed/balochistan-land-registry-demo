@@ -38,6 +38,8 @@
     download: '<path d="M12 4v11M7.500 11 12 15.500 16.500 11M5 20h14"/>',
     sync: '<path d="M4 12a8 8 0 0 1 13.700-5.600L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.700 5.600L4 15.500M4 20v-4.500h4.500"/>',
     search: '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>',
+    upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+    file: '<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4"/>',
     wifiOff: '<path d="M3 3l18 18M8.500 16.500a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4-2.600M19 13a10 10 0 0 0-5-2.900M2 9.500A15 15 0 0 1 6.500 6.600M22 9.500a15 15 0 0 0-10-3.800"/><circle cx="12" cy="19.500" r="1"/>',
   };
   function icon(name, size) {
@@ -126,6 +128,13 @@
       return h('div', { class: 'kv' + (f.wide ? ' kv-wide' : '') }, h('dt', null, f.label), h('dd', { class: v === '' || v == null ? 'muted' : '' }, v === '' || v == null ? '—' : String(v)));
     });
 
+    const docs = r.documents || [];
+    const docsBlock = !BLR.TYPES[r.type].documents ? null : [
+      h('h3', null, 'Documents'),
+      docs.length ? h('ul', { class: 'doc-list' }, docs.map(d => h('li', null, icon('file', 18), h('span', { class: 'grow' }, h('span', { class: 'doc-name' }, d.name), h('small', null, BLR.docs.size(d.size))),
+        h('button', { class: 'btn btn-small', type: 'button', onclick: () => BLR.docs.view(d) }, 'Open'))))
+        : h('p', { class: 'muted doc-none' }, 'No documents attached.')];
+
     const actions = [];
     if (user.role === 'admin' && r.status === 'pending') {
       const ta = h('textarea', { rows: 2, placeholder: 'Remarks for the operator (required when rejecting)', value: drawer.remarks, oninput: e => (drawer.remarks = e.target.value) });
@@ -162,6 +171,7 @@
           fields,
           kv('Coordinates', r.lat != null ? r.lat.toFixed(5) + '° N, ' + r.lng.toFixed(5) + '° E' : ''),
           kv('Division', r.division)),
+        docsBlock,
         h('h3', null, 'Certificate'),
         h('p', { class: 'cert' }, BLR.CERTIFICATE[r.type]),
         h('dl', { class: 'kvs' }, kv('Certified by', r.certifiedName), kv('Designation', r.certifiedDesignation)),
@@ -207,7 +217,12 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
-  BLR.ui = { h, set, icon, fmt, toast, statusChip, typeTag, recordTitle, recordSize, basemapSwitch, openRecord, closeDrawer, refreshDrawer, recordsTable, downloadCsv, STATUS_LABEL };
+  /** The "Powered by Apexora Technologies" credit with its logo. */
+  const poweredBy = () => h('a', { class: 'powered', href: 'https://apexora-website.vercel.app/', target: '_blank', rel: 'noopener' },
+    h('span', { class: 'powered-mark' }, h('img', { src: 'assets/apexora-mark.webp', alt: '', width: 30, height: 22 })),
+    h('span', null, 'Powered by ', h('strong', null, 'Apexora Technologies')));
+
+  BLR.ui = { poweredBy, h, set, icon, fmt, toast, statusChip, typeTag, recordTitle, recordSize, basemapSwitch, openRecord, closeDrawer, refreshDrawer, recordsTable, downloadCsv, STATUS_LABEL };
   BLR.views = {};
 
   // Colours for charts and map markers. Categorical hues are the first three slots of a
