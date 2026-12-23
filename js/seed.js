@@ -42,7 +42,43 @@
     const certifiers = [['Deputy Director Agriculture', 'Deputy Director'], ['Farm Manager', 'Farm Manager'], ['Assistant Director (Admin)', 'Assistant Director']];
     const rejections = ['Total area does not match the revenue record. Please re-verify and resubmit.', 'Coordinates appear to fall outside the stated tehsil. Please correct the location.'];
 
-    const counters = { land: 0, residence: 0 };
+    const invRejections = ['Quantity does not match the stock register. Please re-count and resubmit.', 'Registration / serial number is missing. Please add it and resubmit.'];
+    // Sample stores: [item, category, make / model, unit, lowest and highest unit cost (PKR), lowest and highest quantity]
+    const invItems = [
+      ['Double Cabin Pickup 4x4', 'Vehicles', 'Toyota Hilux', 'Nos.', 6500000, 11500000, 1, 2],
+      ['Field Jeep', 'Vehicles', 'Suzuki Jimny', 'Nos.', 4200000, 6800000, 1, 2],
+      ['Motorcycle for field staff', 'Vehicles', 'Honda CD-70', 'Nos.', 120000, 165000, 2, 8],
+      ['Tractor 75 HP', 'Farm Machinery', 'Massey Ferguson MF-375', 'Nos.', 2900000, 3900000, 1, 4],
+      ['Bulldozer', 'Farm Machinery', 'Caterpillar D6', 'Nos.', 28000000, 46000000, 1, 2],
+      ['Wheat Thresher', 'Farm Machinery', 'Local manufacture', 'Nos.', 350000, 620000, 1, 3],
+      ['Laser Land Leveller', 'Farm Machinery', 'Trimble', 'Nos.', 1100000, 1700000, 1, 2],
+      ['Boom Sprayer (tractor mounted)', 'Farm Machinery', 'Local manufacture', 'Nos.', 180000, 320000, 1, 3],
+      ['Disc Plough', 'Tools & Implements', '3-disc', 'Nos.', 95000, 160000, 1, 4],
+      ['Cultivator (11 tine)', 'Tools & Implements', 'Local manufacture', 'Nos.', 85000, 140000, 1, 4],
+      ['Knapsack Sprayer', 'Tools & Implements', '16 litre', 'Nos.', 6500, 12000, 5, 40],
+      ['Hand Tools Set', 'Tools & Implements', 'Spade, sickle, hoe', 'Sets', 4500, 9000, 5, 30],
+      ['Photocopier', 'Office Equipment', 'Canon iR-2006', 'Nos.', 260000, 420000, 1, 2],
+      ['Air Conditioner 1.5 ton', 'Office Equipment', 'Split type', 'Nos.', 150000, 230000, 1, 6],
+      ['Generator 10 kVA', 'Office Equipment', 'Diesel', 'Nos.', 520000, 880000, 1, 2],
+      ['Solar Power System 5 kW', 'Office Equipment', 'With batteries', 'Sets', 750000, 1300000, 1, 2],
+      ['Desktop Computer', 'IT Equipment', 'Core i5', 'Nos.', 110000, 190000, 2, 12],
+      ['Laptop', 'IT Equipment', 'Core i5', 'Nos.', 160000, 260000, 1, 6],
+      ['Laser Printer', 'IT Equipment', 'HP LaserJet', 'Nos.', 45000, 90000, 1, 5],
+      ['UPS 1 kVA', 'IT Equipment', 'Line interactive', 'Nos.', 28000, 52000, 1, 8],
+      ['Office Table', 'Furniture & Fixtures', 'Wooden', 'Nos.', 22000, 48000, 4, 25],
+      ['Office Chair', 'Furniture & Fixtures', 'Revolving', 'Nos.', 12000, 26000, 6, 40],
+      ['Steel Almirah', 'Furniture & Fixtures', '4 shelves', 'Nos.', 24000, 42000, 2, 12],
+      ['Soil Testing Kit', 'Laboratory Equipment', 'Field kit', 'Sets', 85000, 190000, 1, 4],
+      ['Digital Weighing Balance', 'Laboratory Equipment', '0.01 g', 'Nos.', 45000, 120000, 1, 3],
+      ['Seed Moisture Meter', 'Laboratory Equipment', 'Portable', 'Nos.', 38000, 95000, 1, 4],
+      ['Certified Wheat Seed', 'Seed & Fertilizer Stock', '50 kg bag', 'Bags', 6200, 7400, 40, 600],
+      ['Urea Fertilizer', 'Seed & Fertilizer Stock', '50 kg bag', 'Bags', 4300, 4900, 30, 400],
+      ['DAP Fertilizer', 'Seed & Fertilizer Stock', '50 kg bag', 'Bags', 11500, 13500, 20, 250],
+    ];
+    const stores = ['Office of the Deputy Director Agriculture', 'Agriculture Engineering Workshop', 'Research Station Store', 'Seed Farm Godown', 'Extension Field Office'];
+    const faults = { Repairable: ['Engine overhaul required; estimate sent for approval.', 'Minor repair needed; spare parts awaited.', 'Battery and tyres to be replaced.'], Unserviceable: ['Beyond economical repair; survey report requested.', 'Major fault, out of use since last season.'], Condemned: ['Condemned by the survey board; awaiting auction.'] };
+
+    const counters = { land: 0, residence: 0, inventory: 0 };
     const records = [];
     // Dates are relative to today so the demo always looks current.
     const DAY = 86400000;
@@ -77,7 +113,7 @@
       };
       if (status !== 'pending') {
         const at = new Date(Date.parse(createdAt) + (1 + Math.floor(rand() * 3)) * 86400000).toISOString();
-        const remarks = status === 'rejected' ? pick(rejections) : '';
+        const remarks = status === 'rejected' ? pick(type === 'inventory' ? invRejections : rejections) : '';
         Object.assign(rec, { reviewedBy: admin.id, reviewedByName: admin.name, reviewedAt: at, reviewRemarks: remarks, updatedAt: at });
         rec.history.push({ at, byName: admin.name, action: status, remarks });
       }
@@ -129,6 +165,39 @@
       }
     }
 
+    // Inventory is generated after land and residencies, so those sample records stay exactly as before.
+    for (const feature of BLR.GEO.features) {
+      const d = feature.properties;
+      const isQuetta = d.name === 'Quetta';
+      const count = isQuetta ? 12 : 1 + Math.floor(rand() * 4);
+      for (let i = 0; i < count; i++) {
+        const tehsil = pick(d.tehsils);
+        const it = pick(invItems), n = records.length;
+        const stock = it[1] === 'Seed & Fertilizer Stock';
+        const itemCondition = stock ? 'Serviceable' : weighted([['Serviceable', 14], ['Repairable', 4], ['Unserviceable', 2], ['Condemned', 1]]);
+        const vehicle = it[1] === 'Vehicles';
+        const issued = !stock && rand() < 0.7;
+        add('inventory', feature, tehsil, {
+          itemName: it[0],
+          itemCategory: it[1],
+          makeModel: it[2],
+          serialNo: stock ? '' : vehicle ? 'GB-' + (1000 + Math.floor(rand() * 8999)) : 'SN-' + (100000 + Math.floor(rand() * 899999)),
+          stockRegisterRef: 'SR-' + (1 + Math.floor(rand() * 12)) + ' / p. ' + (1 + Math.floor(rand() * 180)),
+          quantity: it[6] + Math.floor(rand() * (it[7] - it[6] + 1)),
+          unit: it[3],
+          unitCost: Math.round(between(it[4], it[5]) / 500) * 500,
+          purchaseDate: day(today - ((stock ? 30 : 200) + (n * 131) % (stock ? 150 : 3800)) * DAY),
+          storeLocation: pick(stores) + ', ' + tehsil,
+          itemCondition,
+          verifiedOn: day(today - (20 + (n * 37) % 300) * DAY),
+          custodianName: issued ? pick(occupants) : '',
+          custodianDesignation: issued ? pick(designations) : '',
+          conditionDetails: itemCondition === 'Serviceable' ? '' : pick(faults[itemCondition]),
+          remarks: '',
+        });
+      }
+    }
+
     // Audit log: one line per sign-in, submission, decision and account change.
     const byName = {}; users.forEach(u => (byName[u.name] = u));
     const events = users.map(u => ({ at: u.createdAt, user: admin, action: 'user.created', target: u.username, details: (u.role === 'admin' ? 'Super admin' : 'Data entry operator') + (u.district ? ' · ' + u.district : '') }));
@@ -146,6 +215,6 @@
     events.sort((a, b) => a.at.localeCompare(b.at));
     const audit = events.map((e, i) => ({ id: 'a' + (i + 1), at: e.at, userId: e.user.id, userName: e.user.name, role: e.user.role, action: e.action, ref: e.ref || '', recordId: e.recordId || null, target: e.target || '', details: e.details || '' }));
 
-    return { version: 3, users, records, counters, audit };
+    return { version: 4, users, records, counters, audit };
   };
 })();

@@ -6,9 +6,11 @@
 
   const RAMP = ['#e4ecd9', '#c3dba6', '#98c47b', '#66a758', '#3b863f', '#1c6230'];
   const NO_DATA = '#efece4';
-  const METRICS = { acres: 'Land area (acres)', parcels: 'Land parcels', units: 'Residential units' };
+  const METRICS = { acres: 'Land area (acres)', parcels: 'Land parcels', units: 'Residential units', items: 'Inventory records' };
   const CATEGORY_COLOR = BLR.COLORS.category;
   const RESIDENCE_COLOR = BLR.COLORS.residence;
+  const INVENTORY_COLOR = BLR.COLORS.inventory;
+  const TAB_LABEL = { land: 'land', residence: 'residence', inventory: 'inventory' };
 
   BLR.views.map = function (main) {
     let selected = null, focusId = null, metric = 'acres', tab = 'land', chip = 'All', search = '', hovered = null, summary = store.summary(), fitted = null, base = null;
@@ -22,7 +24,7 @@
     const panel = h('aside', { class: 'panel' });
     main.append(h('div', { class: 'page map-page' },
       h('header', { class: 'page-head' },
-        h('div', null, h('h1', null, 'Province overview'), h('p', { class: 'sub' }, 'Verified government land and residencies, by district')),
+        h('div', null, h('h1', null, 'Province overview'), h('p', { class: 'sub' }, 'Verified government land, residencies and inventory, by district')),
         kpis),
       h('div', { class: 'map-grid' }, h('div', { class: 'map-card' }, mapEl, tools, hoverBox, legend), panel)));
 
@@ -95,7 +97,7 @@
       const s = summary.by[name], d = BLR.districtFeature(name).properties;
       set(hoverBox, 
         h('strong', null, name), h('span', { class: 'muted' }, ' · ' + d.division + ' division'),
-        h('div', { class: 'hover-stats' }, fmt.acres(s.acres) + ' acres in ' + s.parcels + (s.parcels === 1 ? ' parcel' : ' parcels') + ' · ' + s.residences + (s.residences === 1 ? ' residence' : ' residences')));
+        h('div', { class: 'hover-stats' }, fmt.acres(s.acres) + ' acres in ' + s.parcels + (s.parcels === 1 ? ' parcel' : ' parcels') + ' · ' + s.residences + (s.residences === 1 ? ' residence' : ' residences') + ' · ' + s.items + (s.items === 1 ? ' inventory record' : ' inventory records')));
     }
     function layoutLabels() {
       for (const l of labels) {
@@ -117,7 +119,8 @@
         h('div', { class: 'legend-ends' }, h('span', null, '0'), h('span', null, fmt.acres(max))),
         selected ? h('div', { class: 'legend-marks' },
           Object.keys(CATEGORY_COLOR).map(k => h('span', null, h('i', { class: 'dot', style: 'background:' + CATEGORY_COLOR[k] }), k + ' land')),
-          h('span', null, h('i', { class: 'diamond', style: 'background:' + RESIDENCE_COLOR }), 'Residence')) : null);
+          h('span', null, h('i', { class: 'diamond', style: 'background:' + RESIDENCE_COLOR }), 'Residence'),
+          h('span', null, h('i', { class: 'square', style: 'background:' + INVENTORY_COLOR }), 'Inventory')) : null);
     }
 
     // ---- markers for the selected district ----
@@ -130,6 +133,8 @@
         let m;
         if (r.type === 'land') {
           m = L.circleMarker([r.lat, r.lng], { pane: 'records', radius: Math.min(16, 6 + Math.sqrt(r.fields.totalArea) / 2.4), color: '#fff', weight: 1.5, fillColor: CATEGORY_COLOR[r.fields.category] || CATEGORY_COLOR.Other, fillOpacity: 0.92 });
+        } else if (r.type === 'inventory') {
+          m = L.marker([r.lat, r.lng], { pane: 'records', icon: L.divIcon({ className: 'inv-marker', html: '<i></i>', iconSize: [18, 18], iconAnchor: [9, 9] }), keyboard: false });
         } else {
           m = L.marker([r.lat, r.lng], { pane: 'records', icon: L.divIcon({ className: 'res-marker', html: '<i></i>', iconSize: [18, 18], iconAnchor: [9, 9] }), keyboard: false });
         }
@@ -164,8 +169,9 @@
         tile('Total land', fmt.acres(t.acres), 'acres · ' + pct + '% irrigated'),
         tile('Land parcels', fmt.int(t.parcels), 'across ' + BLR.DISTRICTS.filter(d => summary.by[d.name].parcels).length + ' districts'),
         tile('Residencies', fmt.int(t.residences), fmt.int(t.units) + ' units · ' + t.vacant + ' vacant'),
+        tile('Inventory', fmt.int(t.items), 'records · PKR ' + fmt.compact(t.value)),
         tile('Encroachments', fmt.int(t.encroached), 'parcels affected', t.encroached ? 'kpi-warn' : ''),
-        tile('Court cases', fmt.int(t.courtCases), 'parcels under litigation', t.courtCases ? 'kpi-warn' : ''),
+        tile('Court cases', fmt.int(t.courtCases), 'under litigation', t.courtCases ? 'kpi-warn' : ''),
         tile('Awaiting approval', fmt.int(t.pending), 'not yet in the register', 'kpi-pending'));
     }
 
@@ -180,7 +186,7 @@
         return h('a', { class: 'drow', href: '#/map/' + encodeURIComponent(d.name), onmouseenter: () => setHover(d.name), onmouseleave: () => setHover(null) },
           h('div', { class: 'drow-top' }, h('span', { class: 'drow-name' }, d.name), h('span', { class: 'drow-val' }, metric === 'acres' ? fmt.acres(s.acres) + ' ac' : fmt.int(s[metric]))),
           h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.round((s[metric] / max) * 100) + '%;background:' + (s[metric] ? colorOf(d.name) : 'transparent') })),
-          h('div', { class: 'drow-sub' }, d.division + ' division · ' + s.parcels + (s.parcels === 1 ? ' parcel' : ' parcels') + ' · ' + s.residences + (s.residences === 1 ? ' residence' : ' residences')));
+          h('div', { class: 'drow-sub' }, d.division + ' division · ' + s.parcels + (s.parcels === 1 ? ' parcel' : ' parcels') + ' · ' + s.residences + (s.residences === 1 ? ' residence' : ' residences') + ' · ' + s.items + ' inventory'));
       }) : h('div', { class: 'empty' }, 'No district matches “' + search + '”.'));
 
       const existing = panel.querySelector('.dlist');
@@ -197,12 +203,12 @@
       const d = BLR.districtFeature(selected).properties, s = summary.by[selected];
       const all = districtRecords();
       const rows = all.filter(r => r.type === tab);
-      const chips = tab === 'land' ? ['All', 'Irrigated', 'Non-Irrigated', 'Other', 'Encroached', 'Court case'] : ['All', 'Allotted', 'Vacant'];
+      const chips = tab === 'land' ? ['All', 'Irrigated', 'Non-Irrigated', 'Other', 'Encroached', 'Court case'] : tab === 'inventory' ? ['All'].concat(BLR.INVENTORY_CONDITIONS) : ['All', 'Allotted', 'Vacant'];
       if (!chips.includes(chip)) chip = 'All';
       const match = r => chip === 'All' || (tab === 'land'
         ? (chip === 'Encroached' ? r.fields.encroachment === 'Encroached' : chip === 'Court case' ? r.fields.courtCase === 'Yes' : r.fields.category === chip)
-        : r.fields.allotmentStatus === chip);
-      const shown = rows.filter(match).sort((a, b) => (tab === 'land' ? b.fields.totalArea - a.fields.totalArea : b.fields.units - a.fields.units));
+        : tab === 'inventory' ? r.fields.itemCondition === chip : r.fields.allotmentStatus === chip);
+      const shown = rows.filter(match).sort((a, b) => (tab === 'land' ? b.fields.totalArea - a.fields.totalArea : tab === 'inventory' ? BLR.ui.recordValue(b) - BLR.ui.recordValue(a) : b.fields.units - a.fields.units));
       const pending = store.records({ district: selected, status: 'pending' }).length;
       const stat = (v, l) => h('div', { class: 'stat' }, h('b', null, v), h('span', null, l));
       const tabBtn = (key, label, n) => h('button', { type: 'button', class: 'tab' + (tab === key ? ' on' : ''), onclick: () => { tab = key; chip = 'All'; drawDistrictPanel(); } }, label, h('span', { class: 'count' }, n));
@@ -211,11 +217,13 @@
         const f = r.fields;
         const badges = r.type === 'land'
           ? [h('span', { class: 'badge', style: '--c:' + (CATEGORY_COLOR[f.category] || CATEGORY_COLOR.Other) }, f.category), f.encroachment === 'Encroached' ? h('span', { class: 'badge badge-bad' }, 'Encroached') : null, f.courtCase === 'Yes' ? h('span', { class: 'badge badge-bad' }, 'Court case') : null, f.lease ? h('span', { class: 'badge' }, 'Leased') : null]
+          : r.type === 'inventory'
+          ? [h('span', { class: 'badge', style: '--c:' + INVENTORY_COLOR }, f.itemCategory), h('span', { class: 'badge' + BLR.ui.conditionClass(f.itemCondition) }, f.itemCondition), f.unitCost ? h('span', { class: 'badge' }, fmt.pkr(BLR.ui.recordValue(r))) : null]
           : [h('span', { class: 'badge', style: '--c:' + RESIDENCE_COLOR }, f.residenceType), h('span', { class: 'badge' + (f.allotmentStatus === 'Vacant' ? ' badge-warn' : '') }, f.allotmentStatus), h('span', { class: 'badge' + (f.condition === 'Poor' ? ' badge-bad' : '') }, f.condition + ' condition')];
         return h('button', { type: 'button', class: 'prop' + (r.id === focusId ? ' on' : ''), 'data-id': r.id, onclick: () => focusRecord(r.id, true), onmouseenter: () => { focusId = r.id; highlightMarker(); } },
           h('div', { class: 'prop-top' }, h('span', { class: 'ref' }, r.ref), h('span', { class: 'prop-size' }, recordSize(r))),
           h('div', { class: 'prop-title' }, recordTitle(r)),
-          h('div', { class: 'prop-sub' }, r.tehsil + ' tehsil · ' + (r.type === 'land' ? f.utilization : f.allotmentStatus === 'Allotted' ? 'Occupied by ' + f.occupantDesignation : 'Vacant')),
+          h('div', { class: 'prop-sub' }, r.type === 'inventory' ? f.storeLocation + (f.custodianDesignation ? ' · with ' + f.custodianDesignation : '') : r.tehsil + ' tehsil · ' + (r.type === 'land' ? f.utilization : f.allotmentStatus === 'Allotted' ? 'Occupied by ' + f.occupantDesignation : 'Vacant')),
           h('div', { class: 'badges' }, badges));
       };
 
@@ -224,11 +232,11 @@
         h('div', { class: 'panel-head' },
           h('a', { class: 'back', href: '#/map' }, icon('back', 16), 'All districts'),
           h('h2', null, selected + ' district'), h('p', { class: 'sub' }, d.division + ' division · ' + fmt.int(d.areaSqKm) + ' km² · tehsils: ' + d.tehsils.join(', ')),
-          h('div', { class: 'stats' }, stat(fmt.acres(s.acres), 'acres'), stat(s.parcels, 'parcels'), stat(s.units, 'res. units'), stat(s.encroached, 'encroached'), stat(s.courtCases, 'court cases')),
+          h('div', { class: 'stats' }, stat(fmt.acres(s.acres), 'acres'), stat(s.parcels, 'parcels'), stat(s.units, 'res. units'), stat(s.encroached, 'encroached'), stat(s.courtCases, 'court cases'), stat(s.items, 'inventory')),
           pending ? h('p', { class: 'note' }, pending + (pending === 1 ? ' request is' : ' requests are') + ' awaiting approval and not shown here.') : null,
-          h('div', { class: 'tabs' }, tabBtn('land', 'Land', all.filter(r => r.type === 'land').length), tabBtn('residence', 'Residencies', all.filter(r => r.type === 'residence').length)),
+          h('div', { class: 'tabs' }, tabBtn('land', 'Land', all.filter(r => r.type === 'land').length), tabBtn('residence', 'Residencies', all.filter(r => r.type === 'residence').length), tabBtn('inventory', 'Inventory', all.filter(r => r.type === 'inventory').length)),
           h('div', { class: 'chips' }, chips.map(c => h('button', { type: 'button', class: 'fchip' + (chip === c ? ' on' : ''), onclick: () => { chip = c; drawDistrictPanel(); } }, c)))),
-        h('div', { class: 'props' }, shown.length ? shown.map(card) : h('div', { class: 'empty' }, rows.length ? 'No ' + chip.toLowerCase() + ' records in this district.' : 'No approved ' + (tab === 'land' ? 'land' : 'residence') + ' records for this district yet.')));
+        h('div', { class: 'props' }, shown.length ? shown.map(card) : h('div', { class: 'empty' }, rows.length ? 'No ' + chip.toLowerCase() + ' records in this district.' : 'No approved ' + TAB_LABEL[tab] + ' records for this district yet.')));
     }
 
     function frame(animate) {

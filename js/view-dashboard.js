@@ -42,11 +42,11 @@
   }
 
   /** Ranked horizontal bars, one series, value at the tip. rows: [{name, value, note}] */
-  function barList(rows, unit, format) {
+  function barList(rows, unit, format, cls) {
     const max = Math.max(0, ...rows.map(r => r.value));
     if (!max) return h('div', { class: 'viz-empty' }, 'No data for this selection.');
     const f = format || fmt.int;
-    return h('div', { class: 'viz-bars' }, rows.map(r =>
+    return h('div', { class: 'viz-bars ' + (cls || '') }, rows.map(r =>
       tip(h('div', { class: 'viz-bar-row' },
         h('span', { class: 'viz-bar-name' }, r.name),
         h('span', { class: 'viz-bar-track' }, h('i', { style: 'width:' + (r.value / max) * 100 + '%;background:' + C.series })),
@@ -114,7 +114,10 @@
       const all = store.records().filter(r => !division || r.division === division);
       const by = st => all.filter(r => r.status === st);
       const approved = by('approved'), pending = by('pending'), rejected = by('rejected');
-      const land = approved.filter(r => r.type === 'land'), res = approved.filter(r => r.type === 'residence');
+      const land = approved.filter(r => r.type === 'land'), res = approved.filter(r => r.type === 'residence'), inv = approved.filter(r => r.type === 'inventory');
+      const invValue = inv.reduce((s, r) => s + BLR.ui.recordValue(r), 0);
+      const invCats = BLR.INVENTORY_CATEGORIES.map(k => { const list = inv.filter(r => r.fields.itemCategory === k); return { name: k, value: list.reduce((s, r) => s + BLR.ui.recordValue(r), 0), n: list.length, note: list.length + (list.length === 1 ? ' record' : ' records') }; }).filter(c => c.n).sort((a, b) => b.value - a.value);
+      const invCond = BLR.INVENTORY_CONDITIONS.map(k => ({ name: k, value: inv.filter(r => r.fields.itemCondition === k).length }));
       const acres = land.reduce((s, r) => s + r.fields.totalArea, 0);
       const users = store.users();
       const districtsInScope = BLR.DISTRICTS.filter(d => !division || d.division === division);
@@ -160,7 +163,8 @@
 
       set(content,
         h('div', { class: 'kpis kpis-wide' },
-          tile('In the register', fmt.int(approved.length), land.length + ' land · ' + res.length + ' residencies'),
+          tile('In the register', fmt.int(approved.length), land.length + ' land · ' + res.length + ' residencies · ' + inv.length + ' inventory'),
+          tile('Inventory value (PKR)', fmt.compact(invValue), inv.length + ' approved records'),
           tile('Awaiting approval', fmt.int(pending.length), pending.length ? 'oldest waiting ' + oldest + (oldest === 1 ? ' day' : ' days') : 'queue is clear', pending.length ? 'kpi-pending' : ''),
           tile('Returned', fmt.int(rejected.length), 'awaiting correction', rejected.length ? 'kpi-warn' : ''),
           tile('Approval rate', decided.length ? rate + '%' : '—', 'of ' + decided.length + ' decided'),
@@ -179,6 +183,10 @@
             { head: ['Category', 'Acres', 'Share'], rows: catParts.map(p => [p.name, fmt.acres(p.value), pct(p.value, acres)]) }),
           card('Residencies by condition', res.length + ' approved residencies · ' + vacant + ' vacant', barList(cond, 'residencies'),
             { head: ['Condition', 'Residencies'], rows: cond.map(r => [r.name, r.value]) }),
+          card('Inventory value by category', fmt.pkr(invValue) + ' in ' + inv.length + ' approved records', barList(invCats, 'book value', fmt.pkr, 'viz-bars-wide'),
+            { head: ['Category', 'Book value', 'Records'], rows: invCats.map(r => [r.name, fmt.pkr(r.value), r.n]) }, 'span-2'),
+          card('Inventory by condition', inv.length + ' approved inventory records', barList(invCond, 'records'),
+            { head: ['Condition', 'Records'], rows: invCond.map(r => [r.name, r.value]) }),
           h('section', { class: 'card viz-card span-2' },
             h('header', { class: 'viz-head' }, h('div', null, h('h2', null, 'Operator activity'), h('p', { class: 'sub' }, 'Who entered what, and how it fared with the checker'))),
             h('div', { class: 'table-wrap' }, h('table', { class: 'table table-static' },
@@ -192,4 +200,7 @@
     }
     return { update: draw, destroy: hideTip };
   };
+
+  // Shared with the Inventory screen.
+  BLR.viz = { barList, segmentedBar, columns, card, tile, hideTip };
 })();

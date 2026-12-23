@@ -8,6 +8,7 @@
     admin: [
       { route: 'map', label: 'Map overview', icon: 'map' },
       { route: 'dashboard', label: 'Dashboard', icon: 'chart' },
+      { route: 'inventory', label: 'Inventory', icon: 'box' },
       { route: 'approvals', label: 'Approvals', icon: 'inbox', badge: () => store.records({ status: 'pending' }).length },
       { route: 'records', label: 'All records', icon: 'list' },
       { route: 'audit', label: 'Audit log', icon: 'clock' },
@@ -15,6 +16,7 @@
     ],
     operator: [
       { route: 'map', label: 'Map overview', icon: 'map' },
+      { route: 'inventory', label: 'Inventory', icon: 'box' },
       { route: 'entry', label: 'New entry', icon: 'plus' },
       { route: 'mine', label: 'My submissions', icon: 'list', badge: u => store.outbox().length + store.records({ createdBy: u.id, status: 'rejected' }).length },
     ],
@@ -56,8 +58,8 @@
     set(root, h('div', { class: 'login' },
       h('section', { class: 'login-hero' },
         h('div', { class: 'brand-line' }, h('span', { class: 'brand-mark' }, icon('pin', 20)), 'Agriculture & Cooperatives Department · Balochistan'),
-        h('h1', null, 'Government Land & Residencies Register'),
-        h('p', null, 'One verified record of departmental land and residencies across all ' + BLR.DISTRICTS.length + ' districts, captured in the field and approved before it reaches the map.'),
+        h('h1', null, 'Agriculture Land & Inventory Management System'),
+        h('p', null, 'One verified record of departmental land, residencies and inventory across all ' + BLR.DISTRICTS.length + ' districts, captured in the field and approved before it reaches the register.'),
         provinceOutline(),
         h('p', { class: 'fine' }, 'Phase 1 demonstration. All records shown are sample data and stay in this browser.')),
       h('section', { class: 'login-side' },
@@ -81,7 +83,7 @@
     const main = h('main', { class: 'main', id: 'main' });
     set(root, h('div', { class: 'shell' },
       h('aside', { class: 'side' },
-        h('a', { class: 'brand', href: '#/map' }, h('span', { class: 'brand-mark' }, icon('pin', 20)), h('span', null, h('strong', null, 'Land & Residencies'), h('small', null, 'Agriculture & Cooperatives Dept.'))),
+        h('a', { class: 'brand', href: '#/map' }, h('span', { class: 'brand-mark' }, icon('pin', 20)), h('span', null, h('strong', null, 'Land & Inventory'), h('small', null, 'Management System · Agriculture'))),
         nav,
         h('div', { class: 'side-foot' },
           device,

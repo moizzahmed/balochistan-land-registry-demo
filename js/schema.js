@@ -1,5 +1,6 @@
-// Field definitions for the two proformas. Forms, detail views and validation are all
-// generated from this list, so adding a column to a proforma is a one-line change here.
+// Field definitions for the three registers: land (Proforma I), residencies (Proforma II)
+// and inventory. Forms, detail views and validation are all generated from this list, so
+// adding a column is a one-line change here.
 (function () {
   'use strict';
   const BLR = (window.BLR = window.BLR || {});
@@ -20,9 +21,15 @@
   ];
 
   BLR.TYPES = {
-    land: { label: 'Land', proforma: 'Proforma I', title: 'Proforma I – Land Details', prefix: 'LND' },
-    residence: { label: 'Residence', proforma: 'Proforma II', title: 'Proforma II – Government Residencies', prefix: 'RES', documents: true },
+    land: { label: 'Land', proforma: 'Proforma I', desc: 'Government land', title: 'Proforma I – Land Details', prefix: 'LND', titleKey: 'mauza' },
+    residence: { label: 'Residence', proforma: 'Proforma II', desc: 'Government residencies', title: 'Proforma II – Government Residencies', prefix: 'RES', titleKey: 'address', documents: true,
+      docsHint: 'Attach the allotment order, notification or other supporting papers.' },
+    inventory: { label: 'Inventory', proforma: 'Inventory Form', desc: 'Vehicles, machinery, equipment, stores', title: 'Inventory Form – Item Details', prefix: 'INV', titleKey: 'itemName', documents: true,
+      docsHint: 'Attach the purchase order, stock register page, photographs or other supporting papers.' },
   };
+
+  BLR.INVENTORY_CATEGORIES = ['Vehicles', 'Farm Machinery', 'Tools & Implements', 'Office Equipment', 'IT Equipment', 'Furniture & Fixtures', 'Laboratory Equipment', 'Seed & Fertilizer Stock', 'Other'];
+  BLR.INVENTORY_CONDITIONS = ['Serviceable', 'Repairable', 'Unserviceable', 'Condemned'];
 
   BLR.FIELDS = {
     land: [
@@ -53,14 +60,35 @@
       { key: 'maintenance', label: 'Maintenance Record', type: 'textarea', wide: true },
       { key: 'remarks', label: 'Remarks', type: 'textarea', wide: true },
     ],
+    inventory: [
+      { key: 'itemName', label: 'Item / Asset Name', type: 'text', required: true, wide: true },
+      { key: 'itemCategory', label: 'Category of Item', type: 'select', required: true, options: BLR.INVENTORY_CATEGORIES },
+      { key: 'makeModel', label: 'Make / Model', type: 'text' },
+      { key: 'serialNo', label: 'Registration / Serial No.', type: 'text' },
+      { key: 'stockRegisterRef', label: 'Stock Register Page / Entry No.', type: 'text' },
+      { key: 'quantity', label: 'Quantity', type: 'number', required: true, min: 1, integer: true },
+      { key: 'unit', label: 'Unit', type: 'select', required: true, options: ['Nos.', 'Sets', 'Bags', 'Kg', 'Litres'] },
+      { key: 'unitCost', label: 'Unit Cost (PKR)', type: 'number', min: 0, max: 1e9, hint: 'Purchase price of one unit, if known.' },
+      { key: 'purchaseDate', label: 'Date of Purchase', type: 'date' },
+      { key: 'storeLocation', label: 'Office / Store where kept', type: 'text', required: true, wide: true },
+      { key: 'itemCondition', label: 'Condition of Item', type: 'select', required: true, options: BLR.INVENTORY_CONDITIONS },
+      { key: 'verifiedOn', label: 'Last Physical Verification', type: 'date' },
+      { key: 'custodianName', label: 'Custodian / Issued to', type: 'text' },
+      { key: 'custodianDesignation', label: 'Designation of Custodian', type: 'text' },
+      { key: 'conditionDetails', label: 'Fault / reason, and action proposed', type: 'textarea', wide: true, showIfNot: ['itemCondition', 'Serviceable'] },
+      { key: 'remarks', label: 'Remarks', type: 'textarea', wide: true },
+    ],
   };
 
   BLR.CERTIFICATE = {
     land: 'It is certified that the above information has been verified from the official record of this Directorate, that the enclosed record has been verified from the concerned Tehsil / District Administration office, and that the maps and coordinates are accurate.',
     residence: 'It is certified that the above information has been verified from the official record of this Directorate and that the notifications / orders for the allotments mentioned above are enclosed.',
+    inventory: 'It is certified that the items listed above have been physically verified, and that their particulars agree with the stock register of this Directorate.',
   };
 
-  BLR.fieldVisible = (f, fields) => !f.showIf || fields[f.showIf[0]] === f.showIf[1];
+  BLR.fieldVisible = (f, fields) => (!f.showIf || fields[f.showIf[0]] === f.showIf[1]) && (!f.showIfNot || (!!fields[f.showIfNot[0]] && fields[f.showIfNot[0]] !== f.showIfNot[1]));
+  /** Fields whose value decides which other fields are shown. */
+  BLR.controlsOthers = (type, key) => BLR.FIELDS[type].some(f => (f.showIf && f.showIf[0] === key) || (f.showIfNot && f.showIfNot[0] === key));
 
   // --- geometry helpers ---------------------------------------------------
   const inRing = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const xi = r[i][0], yi = r[i][1], xj = r[j][0], yj = r[j][1]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
@@ -74,7 +102,7 @@
   BLR.validateRecord = function (input) {
     const errors = {};
     const out = { type: input.type };
-    if (!BLR.FIELDS[out.type]) return { ok: false, errors: { type: 'Choose a proforma.' } };
+    if (!BLR.FIELDS[out.type]) return { ok: false, errors: { type: 'Choose a form.' } };
 
     out.district = clean(input.district, 60);
     if (!BLR.districtFeature(out.district)) errors.district = 'Select a district.';
@@ -101,7 +129,7 @@
         if (v === '' || v == null) { if (f.required) errors[f.key] = f.label + ' is required.'; v = null; }
         else {
           v = Number(v);
-          if (!Number.isFinite(v) || v < (f.min || 0) || v > 1e7 || (f.integer && !Number.isInteger(v))) { errors[f.key] = 'Enter a valid ' + (f.integer ? 'whole ' : '') + 'number.'; v = null; }
+          if (!Number.isFinite(v) || v < (f.min || 0) || v > (f.max || 1e7) || (f.integer && !Number.isInteger(v))) { errors[f.key] = 'Enter a valid ' + (f.integer ? 'whole ' : '') + 'number.'; v = null; }
         }
       } else if (f.type === 'select') {
         v = clean(v, 40);
@@ -117,6 +145,8 @@
       out.fields[f.key] = v;
     }
 
+    const today = new Date().toISOString().slice(0, 10);
+    for (const k of ['purchaseDate', 'verifiedOn']) if (out.fields[k] && out.fields[k] > today) errors[k] = 'This date cannot be in the future.';
     if (out.fields.allotmentDate && out.fields.retirementDate && out.fields.retirementDate < out.fields.allotmentDate) errors.retirementDate = 'Date of Retirement cannot be before the Date of Allotment.';
 
     // Uploaded documents: the record keeps a short description; the file itself is stored by BLR.docs.

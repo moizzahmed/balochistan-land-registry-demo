@@ -4,7 +4,7 @@
   const BLR = window.BLR, store = BLR.store, { h, set, icon, fmt, toast, recordTitle, recordsTable, downloadCsv, STATUS_LABEL } = BLR.ui;
 
   const districtOptions = current => [h('option', { value: '' }, 'All districts'), BLR.DISTRICTS.map(d => h('option', { value: d.name, selected: d.name === current }, d.name))];
-  const typeOptions = current => [h('option', { value: '' }, 'Both proformas'), Object.keys(BLR.TYPES).map(k => h('option', { value: k, selected: k === current }, BLR.TYPES[k].proforma + ' – ' + BLR.TYPES[k].label))];
+  const typeOptions = current => [h('option', { value: '' }, 'All registers'), Object.keys(BLR.TYPES).map(k => h('option', { value: k, selected: k === current }, BLR.TYPES[k].proforma.startsWith(BLR.TYPES[k].label) ? BLR.TYPES[k].proforma : BLR.TYPES[k].proforma + ' – ' + BLR.TYPES[k].label))];
 
   // ------------------------------------------------------------- Approvals
   BLR.views.approvals = function (main) {
@@ -19,7 +19,7 @@
           h('div', { class: 'card-bar' },
             h('div', { class: 'tabs' }, tabBtn('pending', 'Pending'), tabBtn('approved', 'Approved'), tabBtn('rejected', 'Rejected')),
             h('div', { class: 'filters' },
-              h('select', { 'aria-label': 'Proforma', onchange: e => { type = e.target.value; draw(); } }, typeOptions(type)),
+              h('select', { 'aria-label': 'Register', onchange: e => { type = e.target.value; draw(); } }, typeOptions(type)),
               h('select', { 'aria-label': 'District', onchange: e => { district = e.target.value; draw(); } }, districtOptions(district)))),
           recordsTable(rows, { action: r => (r.status === 'pending' ? 'Review' : 'View'), empty: status === 'pending' ? 'No requests are waiting for a decision.' : 'No ' + status + ' requests match these filters.' }))));
     }
@@ -45,8 +45,8 @@
       const list = rows();
       const keys = [...new Set(Object.keys(BLR.FIELDS).flatMap(t => BLR.FIELDS[t].map(f => f.key)))];
       const label = k => { for (const t in BLR.FIELDS) { const f = BLR.FIELDS[t].find(x => x.key === k); if (f) return f.label; } return k; };
-      downloadCsv('land-residencies-register.csv', [
-        ['Reference', 'Proforma', 'Status', 'Division', 'District', 'Tehsil', 'Directorate / College', 'Latitude', 'Longitude', ...keys.map(label), 'Documents', 'Certified by', 'Designation', 'Submitted by', 'Submitted on', 'Reviewed by', 'Reviewed on', 'Review remarks'],
+      downloadCsv('land-inventory-register.csv', [
+        ['Reference', 'Form', 'Status', 'Division', 'District', 'Tehsil', 'Directorate / College', 'Latitude', 'Longitude', ...keys.map(label), 'Documents', 'Certified by', 'Designation', 'Submitted by', 'Submitted on', 'Reviewed by', 'Reviewed on', 'Review remarks'],
         ...list.map(r => [r.ref, BLR.TYPES[r.type].proforma, STATUS_LABEL[r.status], r.division, r.district, r.tehsil, r.directorate, r.lat, r.lng, ...keys.map(k => r.fields[k]), (r.documents || []).map(d => d.name).join('; '), r.certifiedName, r.certifiedDesignation, r.createdByName, r.createdAt, r.reviewedByName, r.reviewedAt, r.reviewRemarks]),
       ]);
       store.logExport('Records register (CSV)', list.length);
@@ -58,10 +58,10 @@
         h('button', { class: 'btn', type: 'button', onclick: exportCsv }, icon('download', 16), 'Export CSV')),
       h('section', { class: 'card' },
         h('div', { class: 'card-bar' },
-          h('div', { class: 'search' }, icon('search', 16), h('input', { type: 'search', placeholder: 'Search reference, location, tehsil, operator', 'aria-label': 'Search records', oninput: e => { q = e.target.value; drawTable(); } })),
+          h('div', { class: 'search' }, icon('search', 16), h('input', { type: 'search', placeholder: 'Search reference, location, item, tehsil, operator', 'aria-label': 'Search records', oninput: e => { q = e.target.value; drawTable(); } })),
           h('div', { class: 'filters' },
             h('select', { 'aria-label': 'Status', onchange: e => { status = e.target.value; drawTable(); } }, h('option', { value: '' }, 'Any status'), ['pending', 'approved', 'rejected'].map(s => h('option', { value: s }, STATUS_LABEL[s]))),
-            h('select', { 'aria-label': 'Proforma', onchange: e => { type = e.target.value; drawTable(); } }, typeOptions('')),
+            h('select', { 'aria-label': 'Register', onchange: e => { type = e.target.value; drawTable(); } }, typeOptions('')),
             h('select', { 'aria-label': 'District', onchange: e => { district = e.target.value; drawTable(); } }, districtOptions('')))),
         tableSlot)));
     return { update: drawTable };

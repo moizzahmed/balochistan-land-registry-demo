@@ -1,4 +1,4 @@
-// Data entry operator (maker): the proforma form and "My submissions".
+// Data entry operator (maker): the entry form for all three registers and "My submissions".
 (function () {
   'use strict';
   const BLR = window.BLR, store = BLR.store, { h, set, icon, fmt, toast, statusChip, typeTag, recordTitle, recordSize, recordsTable, basemapSwitch } = BLR.ui;
@@ -13,13 +13,13 @@
     const added = new Set(); // documents attached in this form that are not part of any saved entry yet
     const dropAdded = () => { added.forEach(id => BLR.docs.remove(id)); added.clear(); };
 
-    function load(id) {
+    function load(id, type) {
       dropAdded();
       const r = id && store.record(id);
       if (r && r.createdBy === user.id && r.status !== 'approved') {
         editId = r.id;
         s = { type: r.type, district: r.district, tehsil: r.tehsil, directorate: r.directorate, lat: r.lat == null ? '' : r.lat, lng: r.lng == null ? '' : r.lng, fields: Object.assign({}, r.fields), documents: (r.documents || []).slice(), certifiedName: r.certifiedName, certifiedDesignation: r.certifiedDesignation, certified: false };
-      } else { editId = null; s = blank(); }
+      } else { editId = null; s = blank(); if (BLR.TYPES[type]) s.type = type; }
       errors = {};
       build();
     }
@@ -56,8 +56,8 @@
       const rejected = editId ? store.record(editId) : null;
 
       const typeBtn = key => h('button', { type: 'button', class: 'type-card' + (s.type === key ? ' on' : ''), disabled: !!editId && s.type !== key, onclick: () => { if (s.type !== key) { s.type = key; s.fields = {}; s.documents = []; dropAdded(); errors = {}; drawDetails(); drawDocs(); drawCert(); typeRow.querySelectorAll('.type-card').forEach(b => b.classList.toggle('on', b.dataset.type === key)); } }, 'data-type': key },
-        h('strong', null, BLR.TYPES[key].proforma), h('span', null, key === 'land' ? 'Government land' : 'Government residencies'));
-      const typeRow = h('div', { class: 'type-row' }, typeBtn('land'), typeBtn('residence'));
+        h('strong', null, BLR.TYPES[key].proforma), h('span', null, BLR.TYPES[key].desc));
+      const typeRow = h('div', { class: 'type-row' }, Object.keys(BLR.TYPES).map(typeBtn));
 
       // -- location --
       const tehsilList = h('datalist', { id: 'tehsil-list' });
@@ -112,7 +112,7 @@
           icon('upload', 20), h('span', null, h('strong', null, 'Choose files'), ' or drop them here'));
         set(docsSection,
           h('h2', null, h('span', { class: 'step' }, '3'), 'Documents'),
-          h('p', { class: 'sub section-sub' }, 'Attach the allotment order, notification or other supporting papers. PDF, image, Word or Excel; up to ' + BLR.docs.MAX_FILES + ' files of 10 MB each.'),
+          h('p', { class: 'sub section-sub' }, BLR.TYPES[s.type].docsHint + ' PDF, image, Word or Excel; up to ' + BLR.docs.MAX_FILES + ' files of 10 MB each.'),
           h('div', { class: 'field' + (errors.documents ? ' invalid' : ''), 'data-key': 'documents' },
             input, drop,
             s.documents.length ? h('ul', { class: 'doc-list' }, s.documents.map(d => h('li', null, icon('file', 18),
@@ -129,7 +129,7 @@
           h('div', { class: 'form-grid' }, defs.map(def => control(def, s.fields[def.key], (v, structural) => {
             s.fields[def.key] = v;
             // A select that other fields depend on changes which fields are shown.
-            if (structural && BLR.FIELDS[s.type].some(f => f.showIf && f.showIf[0] === def.key)) { const y = window.scrollY; drawDetails(); window.scrollTo(0, y); }
+            if (structural && BLR.controlsOthers(s.type, def.key)) { const y = window.scrollY; drawDetails(); window.scrollTo(0, y); }
           }))));
       }
       function drawCert() {
@@ -141,7 +141,7 @@
             control({ key: 'certifiedName', label: 'Name of certifying officer', type: 'text', required: true }, s.certifiedName, v => (s.certifiedName = v)),
             control({ key: 'certifiedDesignation', label: 'Designation', type: 'text', required: true }, s.certifiedDesignation, v => (s.certifiedDesignation = v))),
           h('div', { class: 'field check' + (errors.certified ? ' invalid' : ''), 'data-key': 'certified' },
-            h('label', { for: 'f-certified' }, box, ' I confirm the certificate above on behalf of the certifying officer. The signed and stamped proforma is on file.'),
+            h('label', { for: 'f-certified' }, box, ' I confirm the certificate above on behalf of the certifying officer. The signed and stamped form is on file.'),
             h('p', { class: 'field-error' }, errors.certified || '')));
       }
 
@@ -159,7 +159,7 @@
       set(main, h('div', { class: 'page page-narrow' },
         h('header', { class: 'page-head' }, h('div', null,
           h('h1', null, editId ? 'Correct and resubmit ' + rejected.ref : 'New entry'),
-          h('p', { class: 'sub' }, 'Agriculture & Cooperatives Department · computerization of government land and residencies'))),
+          h('p', { class: 'sub' }, 'Agriculture & Cooperatives Department · government land, residencies and inventory'))),
         rejected && rejected.status === 'rejected' ? h('div', { class: 'callout callout-bad' }, h('strong', null, 'Returned by ' + rejected.reviewedByName + ': '), rejected.reviewRemarks) : null,
         form));
 
@@ -243,8 +243,9 @@
 
     return {
       update(args) {
-        const id = args[0] || null;
-        if (loadedFor !== id) { loadedFor = id; load(id); return; }
+        // #/entry  ·  #/entry/<record id> to correct a returned entry  ·  #/entry/new/<type> to start on a given form
+        const key = args.join('/');
+        if (loadedFor !== key) { loadedFor = key; load(args[0] && args[0] !== 'new' ? args[0] : null, args[1]); return; }
         // Data changed elsewhere (e.g. connection toggled): only refresh the wording, keep what was typed.
         const offline = store.deviceOffline();
         const note = main.querySelector('#submit-note'), btn = main.querySelector('#submit-btn');

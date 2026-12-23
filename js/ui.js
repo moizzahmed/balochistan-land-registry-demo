@@ -40,6 +40,7 @@
     search: '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>',
     upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
     file: '<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4"/>',
+    box: '<path d="M3.5 7.500 12 3l8.500 4.500v9L12 21l-8.500-4.500z"/><path d="M3.500 7.500 12 12l8.500-4.500M12 12v9"/>',
     wifiOff: '<path d="M3 3l18 18M8.500 16.500a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4-2.600M19 13a10 10 0 0 0-5-2.900M2 9.500A15 15 0 0 1 6.500 6.600M22 9.500a15 15 0 0 0-10-3.800"/><circle cx="12" cy="19.500" r="1"/>',
   };
   function icon(name, size) {
@@ -52,16 +53,25 @@
   }
 
   const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+  const nf1 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
   const nf2 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
   const fmt = {
     int: n => nf0.format(n || 0),
     acres: n => (n >= 1000 ? nf0.format(n) : nf2.format(n || 0)),
+    compact: n => (n >= 1e9 ? nf2.format(n / 1e9) + ' B' : n >= 1e6 ? nf1.format(n / 1e6) + ' M' : nf0.format(n || 0)),
+    pkr: n => 'PKR ' + (n >= 1e9 ? nf2.format(n / 1e9) + ' billion' : n >= 1e6 ? nf2.format(n / 1e6) + ' million' : nf0.format(n || 0)),
     date: iso => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'),
     dateTime: iso => (iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'),
   };
 
-  const recordTitle = r => (r.type === 'land' ? r.fields.mauza : r.fields.address) || '(untitled)';
-  const recordSize = r => (r.type === 'land' ? fmt.acres(r.fields.totalArea) + ' ac' : fmt.int(r.fields.units) + (r.fields.units === 1 ? ' unit' : ' units'));
+  const recordTitle = r => r.fields[BLR.TYPES[r.type].titleKey] || '(untitled)';
+  const recordSize = r => (r.type === 'land' ? fmt.acres(r.fields.totalArea) + ' ac'
+    : r.type === 'inventory' ? fmt.int(r.fields.quantity) + ' ' + (r.fields.unit || '')
+    : fmt.int(r.fields.units) + (r.fields.units === 1 ? ' unit' : ' units'));
+  /** Badge colour for an inventory condition: plain when serviceable, amber when repairable, red otherwise. */
+  const conditionClass = c => (c === 'Serviceable' ? '' : c === 'Repairable' ? ' badge-warn' : ' badge-bad');
+  /** Book value of an inventory record: quantity x unit cost. */
+  const recordValue = r => (Number(r.fields.quantity) || 0) * (Number(r.fields.unitCost) || 0);
   const STATUS_LABEL = { pending: 'Pending approval', approved: 'Approved', rejected: 'Rejected', queued: 'Waiting to sync' };
   const statusChip = s => h('span', { class: 'chip chip-' + s }, STATUS_LABEL[s] || s);
   const typeTag = t => h('span', { class: 'tag tag-' + t }, BLR.TYPES[t].label);
@@ -123,7 +133,7 @@
     const kv = (label, value) => h('div', { class: 'kv' }, h('dt', null, label), h('dd', { class: value === '' || value == null ? 'muted' : '' }, value === '' || value == null ? '—' : String(value)));
     const fields = BLR.FIELDS[r.type].filter(f => BLR.fieldVisible(f, r.fields)).map(f => {
       let v = r.fields[f.key];
-      if (f.type === 'number' && v != null) v = f.key === 'totalArea' ? fmt.acres(v) : fmt.int(v);
+      if (f.type === 'number' && v != null) v = f.key === 'totalArea' ? fmt.acres(v) : f.key === 'unitCost' ? 'PKR ' + fmt.int(v) : fmt.int(v);
       if (f.type === 'date' && v) v = fmt.date(v);
       return h('div', { class: 'kv' + (f.wide ? ' kv-wide' : '') }, h('dt', null, f.label), h('dd', { class: v === '' || v == null ? 'muted' : '' }, v === '' || v == null ? '—' : String(v)));
     });
@@ -169,6 +179,7 @@
         h('dl', { class: 'kvs' },
           h('div', { class: 'kv kv-wide' }, h('dt', null, 'Name of Directorate / College'), h('dd', null, r.directorate)),
           fields,
+          r.type === 'inventory' && r.fields.unitCost ? kv('Total Value', 'PKR ' + fmt.int(recordValue(r))) : null,
           kv('Coordinates', r.lat != null ? r.lat.toFixed(5) + '° N, ' + r.lng.toFixed(5) + '° E' : ''),
           kv('Division', r.division)),
         docsBlock,
@@ -195,8 +206,8 @@
     if (!rows.length) return h('div', { class: 'empty' }, opts.empty || 'No records match.');
     return h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
       h('thead', null, h('tr', null,
-        h('th', null, 'Reference'), h('th', null, 'Type'), h('th', null, 'Location'), h('th', null, 'District'),
-        h('th', { class: 'num' }, 'Size'), opts.hideMaker ? null : h('th', null, 'Submitted by'), h('th', null, 'Submitted'), h('th', null, 'Status'), h('th', null, ''))),
+        h('th', null, 'Reference'), h('th', null, 'Type'), h('th', null, 'Location / item'), h('th', null, 'District'),
+        h('th', { class: 'num' }, 'Size / qty'), opts.hideMaker ? null : h('th', null, 'Submitted by'), h('th', null, 'Submitted'), h('th', null, 'Status'), h('th', null, ''))),
       h('tbody', null, rows.map(r => h('tr', { tabindex: '0', onclick: () => openRecord(r.id), onkeydown: e => { if (e.key === 'Enter') openRecord(r.id); } },
         h('td', null, h('span', { class: 'ref' }, r.ref)),
         h('td', null, typeTag(r.type)),
@@ -222,7 +233,7 @@
     h('span', { class: 'powered-mark' }, h('img', { src: 'assets/apexora-mark.webp', alt: '', width: 30, height: 22 })),
     h('span', null, 'Powered by ', h('strong', null, 'Apexora Technologies')));
 
-  BLR.ui = { poweredBy, h, set, icon, fmt, toast, statusChip, typeTag, recordTitle, recordSize, basemapSwitch, openRecord, closeDrawer, refreshDrawer, recordsTable, downloadCsv, STATUS_LABEL };
+  BLR.ui = { poweredBy, h, set, icon, fmt, toast, statusChip, typeTag, recordTitle, recordSize, recordValue, conditionClass, basemapSwitch, openRecord, closeDrawer, refreshDrawer, recordsTable, downloadCsv, STATUS_LABEL };
   BLR.views = {};
 
   // Colours for charts and map markers. Categorical hues are the first three slots of a
@@ -230,6 +241,7 @@
   BLR.COLORS = {
     category: { Irrigated: '#257de0', 'Non-Irrigated': '#f47230', Other: '#00b894' },
     residence: '#3b4a42',
+    inventory: '#6a4ce2',
     series: '#257de0',
     status: { approved: '#0aac23', pending: '#fbb315', rejected: '#dc3c3d' },
   };

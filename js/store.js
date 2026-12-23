@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const BLR = window.BLR;
-  const KEY = 'blr.db.v3', OUTBOX = 'blr.outbox.v1', SESSION = 'blr.session.v1', DEVICE = 'blr.deviceOffline.v1';
+  const KEY = 'blr.db.v4', OUTBOX = 'blr.outbox.v1', SESSION = 'blr.session.v1', DEVICE = 'blr.deviceOffline.v1';
   let db = null;
   const listeners = new Set();
   const emit = () => listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
@@ -14,7 +14,7 @@
   function load() {
     try { const raw = localStorage.getItem(KEY); if (raw) { db = JSON.parse(raw); return; } } catch (e) { /* fall through to a fresh seed */ }
     db = BLR.buildSeed();
-    localStorage.removeItem('blr.db.v1'); localStorage.removeItem('blr.db.v2'); // older demo data
+    ['v1', 'v2', 'v3'].forEach(v => localStorage.removeItem('blr.db.' + v)); // older demo data
     persist(true);
   }
   function persist(silent) { localStorage.setItem(KEY, JSON.stringify(db)); if (!silent) emit(); }
@@ -179,7 +179,7 @@
 
     /** Per-district totals from APPROVED records only (the verified register). */
     summary() {
-      const blank = () => ({ parcels: 0, acres: 0, irrigated: 0, nonIrrigated: 0, other: 0, encroached: 0, courtCases: 0, residences: 0, units: 0, vacant: 0 });
+      const blank = () => ({ parcels: 0, acres: 0, irrigated: 0, nonIrrigated: 0, other: 0, encroached: 0, courtCases: 0, residences: 0, units: 0, vacant: 0, items: 0, quantity: 0, value: 0, attention: 0 });
       const by = {}; const total = blank();
       for (const d of BLR.DISTRICTS) by[d.name] = blank();
       for (const r of db.records) {
@@ -191,9 +191,13 @@
             if (r.fields.category === 'Irrigated') s.irrigated += a; else if (r.fields.category === 'Non-Irrigated') s.nonIrrigated += a; else s.other += a;
             if (r.fields.encroachment === 'Encroached') s.encroached++;
             if (r.fields.courtCase === 'Yes') s.courtCases++;
-          } else {
+          } else if (r.type === 'residence') {
             s.residences++; s.units += Number(r.fields.units) || 0;
             if (r.fields.allotmentStatus === 'Vacant') s.vacant++;
+          } else if (r.type === 'inventory') {
+            const q = Number(r.fields.quantity) || 0;
+            s.items++; s.quantity += q; s.value += q * (Number(r.fields.unitCost) || 0);
+            if (r.fields.itemCondition !== 'Serviceable') s.attention++;
           }
         }
       }
